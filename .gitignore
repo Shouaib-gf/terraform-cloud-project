@@ -1,0 +1,30 @@
+# Terraform working directory
+.terraform/
+
+# Terraform state
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Terraform plans
+*.tfplan
+tfplan
+plan.txt
+
+# Local variable files
+*.tfvars
+!*.tfvars.example
+
+# Sensitive files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Editor files
+.vscode/
