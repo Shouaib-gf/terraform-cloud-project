@@ -1,9 +1,9 @@
 output "bucket_id" {
-  description = "Application S3 bucket name"
-  value       = aws_s3_bucket.app.id
+  description = "Name of the application S3 bucket."
+  value       = local.bucket_id
 }
 
 output "bucket_arn" {
-  description = "Application S3 bucket ARN"
-  value       = aws_s3_bucket.app.arn
+  description = "ARN of the application S3 bucket."
+  value       = local.bucket_arn
 }

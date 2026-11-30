@@ -1,14 +1,9 @@
-
 locals {
-  common_tags = {
-    Project     = var.project_name
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
-
   name_prefix = "${var.project_name}-${var.environment}"
+  tags        = merge({ Project = var.project_name, Environment = var.environment, ManagedBy = "Terraform" }, var.tags)
 }
 
+# Latest Amazon Linux 2023 AMI
 data "aws_ami" "amazon_linux" {
   most_recent = true
   owners      = ["amazon"]
@@ -34,43 +29,46 @@ resource "aws_launch_template" "app" {
   image_id      = data.aws_ami.amazon_linux.id
   instance_type = var.instance_type
 
+  update_default_version = true
+
+  iam_instance_profile {
+    name = var.iam_instance_profile_name
+  }
+
   vpc_security_group_ids = [var.app_security_group_id]
 
-  user_data = base64encode(<<-EOF
-    #!/bin/bash
-    dnf update -y
-    dnf install -y nginx
-    systemctl enable --now nginx
+  user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
+    environment = var.environment
+  }))
 
-    cat > /usr/share/nginx/html/index.html <<'HTML'
-    <html>
-      <head><title>Terraform Cloud Project</title></head>
-      <body>
-        <h1>Terraform Cloud Project</h1>
-        <p>Host: HOST_PLACEHOLDER</p>
-      </body>
-    </html>
-    HTML
-
-    sed -i "s/HOST_PLACEHOLDER/$(hostname)/" /usr/share/nginx/html/index.html
-  EOF
-  )
-
+  # IMDSv2 only
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
     http_put_response_hop_limit = 1
   }
 
-  tag_specifications {
-    resource_type = "instance"
+  block_device_mappings {
+    device_name = "/dev/xvda"
 
-    tags = merge(local.common_tags, {
-      Name = "${local.name_prefix}-app"
-    })
+    ebs {
+      volume_size = 8
+      volume_type = "gp3"
+      encrypted   = true
+    }
   }
 
-  tags = local.common_tags
+  tag_specifications {
+    resource_type = "instance"
+    tags          = merge(local.tags, { Name = "${local.name_prefix}-app" })
+  }
+
+  tag_specifications {
+    resource_type = "volume"
+    tags          = merge(local.tags, { Name = "${local.name_prefix}-app" })
+  }
+
+  tags = local.tags
 }
 
 resource "aws_autoscaling_group" "app" {
@@ -79,39 +77,38 @@ resource "aws_autoscaling_group" "app" {
   max_size            = var.max_size
   desired_capacity    = var.desired_capacity
   vpc_zone_identifier = var.private_subnet_ids
-
-  target_group_arns = [var.target_group_arn]
+  target_group_arns   = [var.target_group_arn]
 
   health_check_type         = "ELB"
   health_check_grace_period = 300
 
   launch_template {
     id      = aws_launch_template.app.id
-    version = "$Latest"
+    version = aws_launch_template.app.latest_version
   }
 
-  tag {
-    key                 = "Name"
-    value               = "${local.name_prefix}-app"
-    propagate_at_launch = true
+  # Replace instances automatically when the launch template changes.
+  instance_refresh {
+    strategy = "Rolling"
+
+    preferences {
+      min_healthy_percentage = 50
+    }
   }
 
-  tag {
-    key                 = "Project"
-    value               = var.project_name
-    propagate_at_launch = true
+  dynamic "tag" {
+    for_each = merge(local.tags, { Name = "${local.name_prefix}-app" })
+
+    content {
+      key                 = tag.key
+      value               = tag.value
+      propagate_at_launch = true
+    }
   }
 
-  tag {
-    key                 = "Environment"
-    value               = var.environment
-    propagate_at_launch = true
-  }
-
-  tag {
-    key                 = "ManagedBy"
-    value               = "Terraform"
-    propagate_at_launch = true
+  # Capacity may be changed manually during the scaling test / by the scaling policy.
+  lifecycle {
+    ignore_changes = [desired_capacity]
   }
 }
 
@@ -125,6 +122,6 @@ resource "aws_autoscaling_policy" "cpu_tracking" {
       predefined_metric_type = "ASGAverageCPUUtilization"
     }
 
-    target_value = 50.0
+    target_value = var.cpu_target_percent
   }
 }
