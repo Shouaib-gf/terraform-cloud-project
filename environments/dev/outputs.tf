@@ -18,3 +18,15 @@ output "database_subnet_ids" {
   description = "Private database subnet IDs"
   value       = module.network.database_subnet_ids
 }
+
+output "alb_security_group_id" {
+  value = module.security.alb_security_group_id
+}
+
+output "app_security_group_id" {
+  value = module.security.app_security_group_id
+}
+
+output "database_security_group_id" {
+  value = module.security.database_security_group_id
+}
