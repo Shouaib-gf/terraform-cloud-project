@@ -59,3 +59,20 @@ module "security" {
   app_port = 80
   db_port  = 3306
 }
+
+module "database" {
+  source = "../../modules/database"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  database_subnet_ids        = module.network.database_subnet_ids
+  database_security_group_id = module.security.database_security_group_id
+
+  db_instance_class = var.db_instance_class
+  db_name           = var.db_name
+  db_username       = var.db_username
+  db_password       = var.db_password
+
+  allocated_storage = 20
+}

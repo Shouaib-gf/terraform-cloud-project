@@ -65,3 +65,15 @@ output "autoscaling_group_name" {
 output "autoscaling_group_arn" {
   value = module.compute.autoscaling_group_arn
 }
+
+output "db_instance_id" {
+  value = module.database.db_instance_id
+}
+
+output "db_endpoint" {
+  value = module.database.db_endpoint
+}
+
+output "db_port" {
+  value = module.database.db_port
+}
