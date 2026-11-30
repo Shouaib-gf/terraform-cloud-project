@@ -16,6 +16,38 @@ module "network" {
     2
   )
 }
+module "storage" {
+  source = "../../modules/storage"
+
+  project_name = var.project_name
+  environment  = var.environment
+}
+module "load_balancer" {
+  source = "../../modules/load-balancer"
+
+  project_name          = var.project_name
+  environment           = var.environment
+  vpc_id                = module.network.vpc_id
+  public_subnet_ids     = module.network.public_subnet_ids
+  alb_security_group_id = module.security.alb_security_group_id
+}
+
+module "compute" {
+  source = "../../modules/compute"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  private_subnet_ids    = module.network.app_subnet_ids
+  app_security_group_id = module.security.app_security_group_id
+  target_group_arn      = module.load_balancer.target_group_arn
+
+  instance_type    = "t3.micro"
+  min_size         = 2
+  max_size         = 4
+  desired_capacity = 2
+}
+
 
 module "security" {
   source = "../../modules/security"
