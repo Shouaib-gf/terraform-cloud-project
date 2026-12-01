@@ -86,7 +86,7 @@ GitHub Actions will automate:
 
 \- Remote Terraform state
 
-\- IAM least privilege
+\- IAM least privilege(no permission so must find solution ---)
 
 \- Private application instances
 
